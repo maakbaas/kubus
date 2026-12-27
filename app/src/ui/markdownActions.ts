@@ -571,7 +571,7 @@ function blockOf(schema: Schema, kind: InsertKind, content?: ProseNode["content"
 }
 
 /**
- * Inserts what was chosen in the `/` menu in place of the `/query` typed (`from`..`to`): a block on an empty line in its
+ * Inserts what was chosen in the `/` menu in place of the `/query` typed (`from`..`to`; after Insert only what was typed to filter, maybe nothing): a block on an empty line in its
  * place, after the line holding text; an inline thing at the caret. Image is the editor's own (a file is picked first):
  * this only takes the `/query` away.
  */
@@ -585,7 +585,8 @@ export function insertChosen(state: EditorState, kind: InsertKind, from: number,
   const { schema } = state;
   const n = schema.nodes;
   if (kind === "image") return tr;
-  if (kind === "link") return tr.insertText("#/", from);
+  // `#/` is only read as a link after a space (asked for with Insert, it may follow a word).
+  if (kind === "link") return tr.insertText($pos.parentOffset > 0 && !/\s/.test(tr.doc.textBetween(from - 1, from)) ? " #/" : "#/", from);
   if (kind === "break") {
     tr.insert(from, n.hardbreak.create());
     return tr.setSelection(TextSelection.create(tr.doc, from + 1));

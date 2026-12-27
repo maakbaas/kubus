@@ -122,6 +122,8 @@ const TEXT_OPS = [op("contains", "contains"), op("notContains", "does not contai
 const str = (v: FieldValue) => (typeof v === "string" ? v : "");
 const list = (v: FieldValue) => stringList(v);
 const single = (key: string, label = key) => [{ key, label }];
+/** A text's group, the whitespace around it ignored. */
+const textGroup = (text: string) => single(text.trim());
 /** A date & time's day as the user sees it (local "YYYY-MM-DD"; values are stored in UTC). */
 const localDay = (v: FieldValue) => {
   const d = new Date(str(v));
@@ -139,7 +141,7 @@ const KIND_RULES: Record<ValueKind, KindRules> = {
     operators: TEXT_OPS,
     text: (_, v) => str(v),
     sortKey: (_, v) => str(v).toLowerCase() || null,
-    groupKeys: (_, v) => single(str(v)),
+    groupKeys: (_, v) => textGroup(str(v)),
     groupValue: (key) => key,
   },
   markdown: {
@@ -213,7 +215,11 @@ const KIND_RULES: Record<ValueKind, KindRules> = {
     operators: [op("contains", "contains"), op("notContains", "does not contain"), op("is", "includes"), op("isNot", "does not include"), ...EMPTY_OPS],
     text: (_, v) => list(v).join(", "),
     sortKey: (_, v) => list(v).join(", ").toLowerCase() || null,
-    groupKeys: (_, v) => (list(v).length ? list(v).map((s) => ({ key: s, label: s })) : single("")),
+    groupKeys: (_, v) => {
+      // Entries differing only in the whitespace around them are one, and the item is in its group once.
+      const entries = [...new Set(list(v).map((s) => s.trim()).filter(Boolean))];
+      return entries.length ? entries.map((s) => ({ key: s, label: s })) : single("");
+    },
     groupValue: (key) => [key],
   },
   // Matched by an entry; sorted by the sum of its entries; grouped by each entry (an item is in the group of each).
@@ -253,7 +259,7 @@ const KIND_RULES: Record<ValueKind, KindRules> = {
     operators: TEXT_OPS,
     text: (_f, v) => (v == null ? "" : String(v)),
     sortKey: (_f, v) => (typeof v === "number" ? v : v == null || v === "" ? null : String(v).toLowerCase()),
-    groupKeys: (_f, v) => single(v == null ? "" : String(v)),
+    groupKeys: (_f, v) => textGroup(v == null ? "" : String(v)),
   },
 };
 
@@ -471,7 +477,7 @@ function matches(field: FieldDef, value: FieldValue, rule: FilterRule, ctx: Quer
       else if (kind === "checklist") equal = checklistItems(value).some((i) => i.text.trim().toLowerCase() === arg.trim().toLowerCase());
       else if (kind === "datetime") equal = dayOf(field, value) === arg;
       else if (kind === "checkbox") equal = (value === true) === (arg.toLowerCase() === "true");
-      else equal = text() === arg.toLowerCase();
+      else equal = text().trim() === arg.toLowerCase();
       return rule.operator === "is" ? equal : !equal;
     }
     case "gt":

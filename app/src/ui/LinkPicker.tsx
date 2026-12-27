@@ -19,6 +19,8 @@ export interface LinkTrigger {
   /** Where it starts and where the caret is, in the document. */
   from: number;
   to: number;
+  /** The `/` menu asked for by a button (no `/` written): which press. */
+  asked?: number;
   /** The visible text typed so far (empty: the option's name is used). */
   text: string;
   /** What is typed for the target. */

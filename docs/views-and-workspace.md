@@ -31,6 +31,9 @@ Extension points are registries, not special cases in pages:
   (`views/GroupOrderList.tsx`, `useReorder`), starting as the order shown; a group it doesn't list yet (a new value) comes
   after the listed ones, A to Z, until it is moved; "(empty)" stays last (`compareGroups`). Not for a remote collection (its
   source orders the groups: sent as Ascending).
+  **Text groups** (text, list of text, component values) ignore the whitespace around a value: " a" and "a" are one group,
+  a blank one is "(empty)"; "is" ignores it too, so filtering by a group finds all of it. Not a remote collection's (its
+  source groups).
   **Group by a date or date & time field** (`domain/groupDate.ts`, `ViewQuery.groupDate`, stored on the block as
   `groupDate`, absent = day): by year, month, week (Sunday to Saturday, week 1 holds 1 January: the date filter's `weekNumber`, one implementation), day or
   hour (date & time only; a date falls back to day), chosen in "Group dates by" beside Group by. A group's key sorts as time

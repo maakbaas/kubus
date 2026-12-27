@@ -85,7 +85,7 @@ What the app does, feature by feature (read the part you work on).
   which: ← and → step across an edge first without moving, arriving from inside it is inside, from outside outside; a
   click or tap at an edge is outside; typing on inside code or a formula goes on in it. No syntax is ever shown.
   **The `/` menu** (`ui/SlashMenu.tsx`): a `/` at a line's start or after a space opens it (not in code, not after `#`, so
-  `#/` stays a link, nor inside a word); it only inserts, never changes what is there (that is the bar's): on an empty line
+  `#/` stays a link, nor inside a word), as does the bar's Insert (+), which writes no `/`; it only inserts, never changes what is there (that is the bar's): on an empty line
   a block in its place, after a line with text a block after it (the space before the `/` goes), an inline thing at the
   caret. Headings 1–3, Quote, the three lists, Table, Code block, Formula block, Divider, Image (a file picked: the phone
   has no paste or drop), Link to page (`#/` and the link picker), Formula, Footnote (its note added at the end, the caret

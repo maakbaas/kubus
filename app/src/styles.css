@@ -371,6 +371,8 @@ body {
   flex: 0 1 auto;
   inline-size: auto; /* the menu arrow follows the last tab, "+" is at the far right */
   min-inline-size: 0;
+  /* On the strip's bottom edge, the page's: room left over goes above, never as a grey bar under the tabs. */
+  align-self: flex-end;
 }
 /* A tab (its x included) never gets wider than the bar: a long page name ends in "…" only when
    the tabs together no longer fit. Each tab's floor (its natural width, at most 16rem) is set
@@ -383,6 +385,8 @@ body {
    natural widths together no longer fit. */
 .ws-pane__tabs .cds--tab--list {
   max-inline-size: 100%;
+  /* The tabs are as tall as the list: never shorter than the strip's 3rem. */
+  min-block-size: 3rem;
 }
 /* The close button overlaps the link's end padding, and the link clips at its padding edge, so
    the label clips itself inside the content box: the text ends in "…" before the x. */
@@ -5221,6 +5225,11 @@ html[data-swiping] body {
 }
 .md-bar-float .cds--popover .cds--popover-content {
   max-inline-size: none;
+}
+/* The keyboard bar sits where the on-screen keyboard begins, so autoAlign's `hide` can take its buttons for covered
+   and hide their open menu (as with the link picker): a menu is open only after a press on its button. */
+.md-bar__popover .cds--popover-content {
+  visibility: visible !important;
 }
 /* A menu button whose setting is in effect (a heading): its icon blue, as toolbar popover buttons' are. */
 .md-bar__button--on svg {

@@ -360,5 +360,9 @@ describe("the / menu", () => {
     expect(e.markdown()).toBe("See [^1]\n\n[^1]: The note\n");
     const f = await pick("See ", "link");
     expect(f.markdown()).toBe("See #/\n");
+    // Asked for with Insert, nothing is typed: after a word the link still gets its space.
+    const g = await makeEditor("See");
+    g.view.dispatch(insertChosen(g.view.state, "link", 4, 4)!);
+    expect(g.markdown()).toBe("See #/\n");
   });
 });

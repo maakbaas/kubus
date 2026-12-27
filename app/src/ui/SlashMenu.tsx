@@ -6,18 +6,19 @@ import { onViewportChange, panelRoom } from "./panelRoom";
 
 /**
  * The `/` menu (docs/features.md "Markdown editor"): what can be inserted at the caret, a Carbon list hanging from the
- * `/` typed at a line's start or after a space, filtered by what is typed after it (`/tab`: Table). Each option shows
+ * `/` typed at a line's start or after a space (or from the caret, asked for with the bar's Insert), filtered by what is typed after it (`/tab`: Table). Each option shows
  * the Markdown that types it. ↑ ↓ move, Enter or Tab choose, Escape closes it (the `/` stays text, as does a space
  * typed with nothing found); the pointer chooses too. Only inserts: what is there already is changed in the bars.
  */
 export function SlashMenu({ box, trigger, onPick }: { box: RefObject<HTMLDivElement | null>; trigger: LinkTrigger | null; onPick(option: InsertOption, trigger: LinkTrigger): void }) {
   const [active, setActive] = useState(0);
-  /** Where Escape closed it: closed until another `/` is begun. */
-  const [dismissed, setDismissed] = useState<number | null>(null);
+  /** Where Escape closed it: closed until another `/` is begun or Insert pressed again. */
+  const [dismissed, setDismissed] = useState<string | null>(null);
   const [room, setRoom] = useState<number>();
   const query = trigger?.query;
+  const id = trigger && `${trigger.from}:${trigger.asked ?? ""}`;
   const options = query === undefined ? [] : insertOptions(query);
-  const shown = trigger !== null && dismissed !== trigger.from && options.length > 0;
+  const shown = trigger !== null && dismissed !== id && options.length > 0;
   useEffect(() => setActive(0), [query]);
   useEffect(() => {
     if (query === undefined) setDismissed(null);
@@ -35,7 +36,7 @@ export function SlashMenu({ box, trigger, onPick }: { box: RefObject<HTMLDivElem
       if (!trigger || options.length === 0) return;
       if (key === "ArrowDown") setActive((active + 1) % options.length);
       else if (key === "ArrowUp") setActive((active - 1 + options.length) % options.length);
-      else if (key === "Escape") setDismissed(trigger.from);
+      else if (key === "Escape") setDismissed(`${trigger.from}:${trigger.asked ?? ""}`);
       else onPick(options[Math.min(active, options.length - 1)], trigger);
     };
     el.addEventListener(LINK_KEY, onKey);

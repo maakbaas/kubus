@@ -229,3 +229,21 @@ describe("a custom group order", () => {
     expect(blockQuery(null, back)).toMatchObject({ groupOrder: "custom", groupCustom: ["c", "a"] });
   });
 });
+
+describe("group by ignores the whitespace around a text", () => {
+  const tagged: Collection = { ...collection, fields: [...collection.fields, field("tags", "Tags", "string_list", 2)] };
+  const items = [book("1", "Dune", 1), book("2", " Dune ", 2), book("3", "  ", 3)];
+  items[0]!.values.tags = ["a", "a ", " "];
+  items[1]!.values.tags = [" a"];
+
+  it("makes one group of them, a blank one empty, an item in it once", () => {
+    const by = (groupBy: string) => applyQuery(tagged, items, { ...defaultQuery(), groupBy }, ctx).groups.map((g) => `${g.key}:${g.items.length}`);
+    expect(by("title")).toEqual(["Dune:2", ":1"]);
+    expect(by("tags")).toEqual(["a:2", ":1"]);
+  });
+
+  it("\"is\" finds all of a group", () => {
+    const filters: FilterRule[] = [{ id: "f", fieldId: "title", operator: "is", value: "Dune" }];
+    expect(applyQuery(tagged, items, { ...defaultQuery(), filters }, ctx).total).toBe(2);
+  });
+});

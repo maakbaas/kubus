@@ -12,7 +12,7 @@ import { history } from "@milkdown/kit/plugin/history";
 import { upload, uploadConfig, type Uploader } from "@milkdown/kit/plugin/upload";
 import { InputRule } from "@milkdown/kit/prose/inputrules";
 import type { Node as ProseNode } from "@milkdown/kit/prose/model";
-import { Plugin, TextSelection } from "@milkdown/kit/prose/state";
+import { Plugin, PluginKey, TextSelection } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/kit/prose/view";
 import { $inputRule, $prose, callCommand } from "@milkdown/kit/utils";
 import { prism } from "@milkdown/plugin-prism";
@@ -125,13 +125,41 @@ const SLASH_BEGIN = /(?:^|\s)\/([\p{L}\p{N}-]*)$/u;
 const LINK_BEGIN = /\[([^[\]]*)\]\(([^()]*)$/;
 const LINK_BEGIN_HASH = /(?:^|\s)(#\/\S*)$/;
 
+/**
+ * The `/` menu asked for with the bar's Insert: it hangs from the caret with nothing written there, and what is typed
+ * next filters it, as after a `/`. Gone once the caret leaves what was typed, or that is no word any more.
+ * `asked` tells one press from the next (Escape closes only the one).
+ */
+const insertAsked = new PluginKey<{ from: number; asked: number } | null>("kubus-insert-asked");
+const insertRequest = $prose(
+  () =>
+    new Plugin({
+      key: insertAsked,
+      state: {
+        init: (): { from: number; asked: number } | null => null,
+        apply(tr, value, _, state) {
+          const meta = tr.getMeta(insertAsked);
+          if (meta !== undefined) return meta;
+          if (!value) return null;
+          const from = tr.mapping.map(value.from, -1);
+          const { $from, empty } = state.selection;
+          if (!empty || from < $from.start() || from > $from.pos) return null;
+          return /^[\p{L}\p{N}-]*$/u.test(state.doc.textBetween(from, $from.pos, undefined, "￼")) ? { ...value, from } : null;
+        },
+      },
+    }),
+);
+
 /** The local link being typed at the caret, if one is (not in code, not inside a link, not an image's `![alt](`). */
 function linkBeingTyped(view: EditorView): Omit<LinkTrigger, "caret"> | null {
   const { selection } = view.state;
   if (!selection.empty) return null;
   const { $from } = selection;
   const parent = $from.parent;
-  if (!parent.isTextblock || parent.type.spec.code || $from.marks().some((m) => m.type.name === "link" || m.type.spec.code)) return null;
+  if (!parent.isTextblock || parent.type.spec.code) return null;
+  const asked = insertAsked.getState(view.state);
+  if (asked) return { kind: "slash", from: asked.from, to: $from.pos, text: "", query: view.state.doc.textBetween(asked.from, $from.pos), asked: asked.asked };
+  if ($from.marks().some((m) => m.type.name === "link" || m.type.spec.code)) return null;
   const before = parent.textBetween(0, $from.parentOffset, undefined, "￼");
   const link = LINK_BEGIN.exec(before);
   if (link && before[link.index - 1] !== "!") return { from: $from.pos - link[0].length, to: $from.pos, text: link[1], query: link[2] };
@@ -571,7 +599,7 @@ function EditorChrome(props: Props) {
     withView((view) => {
       if (typing.to > view.state.doc.content.size) return;
       const tr = insertChosen(view.state, option.kind, typing.from, typing.to);
-      if (tr) view.dispatch(tr);
+      if (tr) view.dispatch(tr.setMeta(insertAsked, null));
       if (option.kind === "image") {
         imageAt.current = typing.from;
         imagePick.current?.click();
@@ -868,12 +896,15 @@ function EditorChrome(props: Props) {
     box.addEventListener(LINK_SHORTCUT, on);
     return () => box.removeEventListener(LINK_SHORTCUT, on);
   }, []);
-  /** The bar's Insert: a `/` at the caret (after a space unless at a line's start or after one) opens the `/` menu. */
+  /** How often Insert was pressed. */
+  const inserts = useRef(0);
+  /** The bar's Insert: the `/` menu at the caret (a selection stays text: at its end). */
   const startInsert = () =>
     withView((view) => {
-      const { $from } = view.state.selection;
-      const before = $from.parent.textBetween(0, $from.parentOffset, undefined, "￼");
-      view.dispatch(view.state.tr.insertText(before === "" || /\s$/.test(before) ? "/" : " /"));
+      view.focus();
+      const { to } = view.state.selection;
+      const tr = view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(to), -1));
+      view.dispatch(tr.setMeta(insertAsked, { from: tr.selection.from, asked: ++inserts.current }));
     });
   const barHooks: BarHooks = { onLink: startLink, onInsert: startInsert };
 
@@ -1171,6 +1202,7 @@ function EditorSurface({
         .use(tabAddsRow)
         .use(linkInputRule)
         .use(linkClick)
+        .use(insertRequest)
         .use(linkTrigger)
         .use(tags(() => tagIndexRef.current))
         .use(storedImages(repo))
