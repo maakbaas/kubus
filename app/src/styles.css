@@ -336,8 +336,9 @@ body {
   --strip-pad: 0rem;
   box-sizing: border-box;
   padding-block-start: var(--strip-pad);
-  /* contained tabs' height plus the top padding, kept when no tab is open */
-  min-block-size: calc(3rem + var(--strip-pad));
+  /* Exactly the contained tabs' height plus the top padding, also when no tab is open: nothing in it makes it taller. */
+  flex: none;
+  block-size: calc(3rem + var(--strip-pad));
   background: var(--cds-layer-accent);
   /* The header iOS takes the status bar's colour from (Safari and the home-screen app, iOS 26+):
      it samples the first fixed or sticky element at the top centre that is (nearly) full width,
@@ -422,8 +423,11 @@ body {
 /* While the page is scrolled down, content fades out below the tab strip: into the tab's own
    background (the selected tab and the page share it), so it reads as one surface. Above every layer of the
    page (a table's following header row and its cover: 1; edge fades, map tips, dragged rows: 2), below what
-   floats from it (menus and popovers: 10 and up); the pane body isn't a stacking context (dialogs in it). */
-.ws-pane__frame::before {
+   floats from it (menus and popovers: 10 and up); the pane body isn't a stacking context (dialogs in it).
+   It exists only while scrolled, with no opacity or transition: nothing lies over the page's top at rest. (The Windows
+   app sometimes drew a solid grey band there, as wide and high (12px) as this, on pages with grouped tables; never
+   reproduced elsewhere. See also the table headers' layers, [data-head-follow].) */
+.ws-pane__frame[data-scrolled]::before {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
@@ -431,11 +435,6 @@ body {
   z-index: 3;
   pointer-events: none;
   background: linear-gradient(to bottom, var(--cds-background), transparent);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.ws-pane__frame[data-scrolled]::before {
-  opacity: 1;
 }
 .ws-pane__body {
   flex: 1;
@@ -4586,7 +4585,7 @@ img[data-lightbox] {
   background: var(--cds-background);
   pointer-events: none;
 }
-.table-wrap[data-head-follow] .items-table thead th::before {
+.ws-pane__frame[data-scrolled] .table-wrap[data-head-follow] .items-table thead th::before {
   animation: table-head-cover linear both;
   will-change: transform;
   backface-visibility: hidden;
@@ -4601,7 +4600,9 @@ img[data-lightbox] {
     transform: scaleY(1);
   }
 }
-.table-wrap[data-head-follow] .items-table thead th {
+/* Only while the pane is scrolled (at its top no header has moved): each header cell is a layer or two of its own, some
+   60 for a grouped table, which a page at rest does without (the pages the Windows app drew a grey band on). */
+.ws-pane__frame[data-scrolled] .table-wrap[data-head-follow] .items-table thead th {
   position: relative;
   z-index: 1;
   animation: table-head-follow linear both;

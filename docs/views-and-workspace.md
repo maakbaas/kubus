@@ -231,7 +231,7 @@ Extension points are registries, not special cases in pages:
   header row stays in view a margin below the pane's top (`--table-head-gap`, covered by the page's background once
   it moved) until just above the table's last row, so a whole row always shows below it (moved down, as sticky can't reach past the
   sideways scroller: by a CSS scroll-driven animation in step with the scroll where the browser has them, Chrome and
-  Safari 26, `data-head-follow`; else by `FillTable` on each scroll, a frame behind); `FillTable`, also the
+  Safari 26, `data-head-follow`, in effect only while the pane is scrolled: its cells are layers of their own; else by `FillTable` on each scroll, a frame behind); `FillTable`, also the
   tables of the app's own pages; an image column is as wide as its widest image shown at the row's height, from square to
   3:1 (at most 6rem, or 1.5 times a taller Image height), its images on its left edge: shapes noted as thumbnails load
   (`ui/images.tsx` `imageShape`, kept for the session), `domain/imageColumns.ts`; the first time, the table stays hidden
