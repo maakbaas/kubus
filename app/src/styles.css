@@ -336,9 +336,8 @@ body {
   --strip-pad: 0rem;
   box-sizing: border-box;
   padding-block-start: var(--strip-pad);
-  /* Exactly the contained tabs' height plus the top padding, also when no tab is open: nothing in it makes it taller. */
-  flex: none;
-  block-size: calc(3rem + var(--strip-pad));
+  /* contained tabs' height plus the top padding, kept when no tab is open */
+  min-block-size: calc(3rem + var(--strip-pad));
   background: var(--cds-layer-accent);
   /* The header iOS takes the status bar's colour from (Safari and the home-screen app, iOS 26+):
      it samples the first fixed or sticky element at the top centre that is (nearly) full width,
@@ -424,9 +423,9 @@ body {
    background (the selected tab and the page share it), so it reads as one surface. Above every layer of the
    page (a table's following header row and its cover: 1; edge fades, map tips, dragged rows: 2), below what
    floats from it (menus and popovers: 10 and up); the pane body isn't a stacking context (dialogs in it).
-   It exists only while scrolled, with no opacity or transition: nothing lies over the page's top at rest. (The Windows
-   app sometimes drew a solid grey band there, as wide and high (12px) as this, on pages with grouped tables; never
-   reproduced elsewhere. See also the table headers' layers, [data-head-follow].) */
+   It exists only while scrolled, never at opacity 0 or fading in and out: Edge (the Windows app's WebView2), drawing with
+   the GPU, sometimes painted it solid in the strip's grey when a page with a grouped table opened, a 12px band below the
+   tab strip that stayed until something was redrawn. */
 .ws-pane__frame[data-scrolled]::before {
   content: "";
   position: absolute;
@@ -4585,7 +4584,7 @@ img[data-lightbox] {
   background: var(--cds-background);
   pointer-events: none;
 }
-.ws-pane__frame[data-scrolled] .table-wrap[data-head-follow] .items-table thead th::before {
+.table-wrap[data-head-follow] .items-table thead th::before {
   animation: table-head-cover linear both;
   will-change: transform;
   backface-visibility: hidden;
@@ -4600,9 +4599,7 @@ img[data-lightbox] {
     transform: scaleY(1);
   }
 }
-/* Only while the pane is scrolled (at its top no header has moved): each header cell is a layer or two of its own, some
-   60 for a grouped table, which a page at rest does without (the pages the Windows app drew a grey band on). */
-.ws-pane__frame[data-scrolled] .table-wrap[data-head-follow] .items-table thead th {
+.table-wrap[data-head-follow] .items-table thead th {
   position: relative;
   z-index: 1;
   animation: table-head-follow linear both;
