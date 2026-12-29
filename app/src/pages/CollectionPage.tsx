@@ -7,7 +7,7 @@ import { useDataChanges } from "../app/useDataChanges";
 import { useFreshLoads } from "../app/useFreshLoads";
 import { newName, now, newId, type Collection } from "../domain/model";
 import { firstShownFields, isReadOnly, isRemote, sourcePeriod } from "../domain/sources";
-import { defaultViewState, isFullWidth, newBlock, movedId, NOTHING_COLLAPSED, sameView, type Collapsed, type CollectionView, type ViewBlock, type ViewState } from "../domain/views";
+import { defaultViewState, isFullWidth, newBlock, movedId, NOTHING_COLLAPSED, sameView, shownCount, type Collapsed, type CollectionView, type ViewBlock, type ViewState } from "../domain/views";
 import { NotFound } from "../ui/NotFound";
 import { CollectionIcon } from "../ui/collectionIcons";
 import { BookmarkButton } from "../ui/BookmarkButton";
@@ -28,7 +28,6 @@ import { useBlockArrangement } from "../views/useBlockArrangement";
 import { withCopy } from "../domain/blockRows";
 import { FilterBar } from "../views/FilterBar";
 import { QueryEditor } from "../views/QueryEditor";
-import { applyQuery, defaultQuery, resolveFilterValues } from "../domain/query";
 import { useCollectionData } from "../views/useCollectionData";
 import { ListData } from "../views/useListData";
 import { isListCollectionId } from "../domain/listEntries";
@@ -68,7 +67,7 @@ const VIRTUAL_VIEW = "default";
 function CollectionContent({ collection }: { collection: Collection }) {
   // Element ids unique per instance: the same page can be open in several tabs.
   const uid = useId();
-  const { repo, space, sources, collections } = useStore();
+  const { repo, space, sources, collections, components } = useStore();
   // What a block of a list field's entries is normalized for (read when a view is, not a reason to load views again).
   const allCollections = useRef(collections);
   allCollections.current = collections;
@@ -238,19 +237,25 @@ function CollectionContent({ collection }: { collection: Collection }) {
   // "Full width" (View settings): off, the view is the narrow column of an item page. Held while a panel is
   // open, like the filter bar: the width moves the toolbar's buttons, and the open panel with them.
   const fullWidth = panels.hold("fullWidth", isFullWidth("collection", active?.fullWidth));
-  // "Show number of items": a view's tab says how many items it shows: those its filter keeps (the shown view's as it is
-  // now, unsaved changes and its search too). A remote collection's rows are read a page at a time: it has none.
+  // "Show number of items": a view's tab says how many items it shows: those its blocks list, by the view's filter
+  // and their own (the shown view's as it is now, unsaved changes and its search too). A chart's items count only in a view
+  // of nothing else; a block of a list field's entries lists no items. A remote collection's rows are read a page at a time: it has none.
   const tabs = useMemo(() => {
     if (remote || !data.items) return views;
     const items = data.items;
     return views.map((v) => {
       if (!v.showCount) return v;
       const shown = v.id === active?.id;
-      const filters = resolveFilterValues(shown ? view.filters : v.filters, null);
-      const result = applyQuery(collection, items, { ...defaultQuery(), sort: [], filters }, data.ctx, shown ? viewSearch.searched : "");
-      return { ...v, count: result.total };
+      const { filters, blocks } = shown ? view : normalized(collection, v, collections);
+      const reading = blocks.flatMap((block) => {
+        const uses = blockType(block.kind).uses(block.options, components);
+        return uses.query && !isListCollectionId(block.collectionId) ? [{ block, all: !!uses.all }] : [];
+      });
+      const listing = reading.filter((r) => !r.all);
+      const counted = (listing.length > 0 ? listing : reading).map((r) => r.block);
+      return { ...v, count: shownCount(collection, items, filters, counted, data.ctx, shown ? viewSearch.searched : "") };
     });
-  }, [remote, data.items, data.ctx, views, active?.id, view.filters, viewSearch.searched, collection]);
+  }, [remote, data.items, data.ctx, views, active?.id, view, viewSearch.searched, collection, collections, components]);
   // Which blocks are beside another, held likewise: a block put in a row (Block settings) would move its open panel.
   const beside = panels.hold("beside", besideOf(view.blocks));
 

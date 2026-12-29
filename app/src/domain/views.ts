@@ -8,9 +8,9 @@
 import { normalizeRowHeight } from "./blockRows";
 import { mergeCollections, type MergeProblem, type ColumnMerge } from "./mergedCollection";
 import { parseFieldLayout, type FieldLayout } from "./fieldLayout";
-import { newId, pickableFields, type Collection } from "./model";
+import { newId, pickableFields, type Collection, type Item } from "./model";
 import { parseGroupDate, type GroupDate } from "./groupDate";
-import { defaultQuery, type FilterRule, type GroupOrder, type SortRule, type ViewQuery } from "./query";
+import { applyQuery, defaultQuery, resolveFilterValues, type FilterRule, type GroupOrder, type QueryContext, type SortRule, type ViewQuery } from "./query";
 import { blockPeriod } from "./datePeriod";
 
 /** Name of a block type in the registry (src/views/index.ts). */
@@ -156,8 +156,8 @@ export interface CollectionView extends ViewState {
    */
   fullWidth?: boolean;
   /**
-   * "Show number of items": the view's tab says how many items it shows, "Books (12)" (those its filter and, while it is
-   * shown, its search keep). Collection views only (not a dashboard's: its blocks list several collections). Stored as
+   * "Show number of items": the view's tab says how many items it shows, "Books (12)" (those its blocks list: the view's
+   * filter, each block's own and, while it is shown, its search; `shownCount`). Collection views only (not a dashboard's: its blocks list several collections). Stored as
    * soon as it is set, like "Show filter bar". Absent = off.
    */
   showCount?: true;
@@ -235,6 +235,23 @@ export function blockQuery(inherited: FilterRule[] | null, block: ViewBlock, sor
 /** A block's query with its date period counted from the view's date (`blockPeriod`): as it is shown. */
 export function countedQuery(query: ViewQuery): ViewQuery {
   return { ...query, filters: blockPeriod(query.filters, query.inherited ?? NO_FILTERS) };
+}
+
+/**
+ * How many items a collection view shows ("Show number of items"): those its blocks list, each block's own filter on top
+ * of the view's, an item several blocks list counted once. `blocks`: the blocks that list items of the collection; none:
+ * the items the view's filter keeps. A block's Limit and what is collapsed don't matter.
+ */
+export function shownCount(collection: Collection, items: Item[], filters: FilterRule[], blocks: ViewBlock[], ctx: QueryContext, search = ""): number {
+  const inherited = resolveFilterValues(filters, null);
+  const seen = new Set<string>();
+  // Blocks with the same filter (often none of their own) list the same items: worked out once.
+  const own = new Map((blocks.length > 0 ? blocks.map((b) => b.filters ?? NO_FILTERS) : [NO_FILTERS]).map((f) => [JSON.stringify(f), f]));
+  for (const rules of own.values()) {
+    const query = { filters: resolveFilterValues(blockPeriod(rules, inherited), null), inherited, sort: [], groupBy: null };
+    for (const group of applyQuery(collection, items, query, ctx, search).groups) for (const item of group.items) seen.add(item.id);
+  }
+  return seen.size;
 }
 
 /** A block with a changed sort / grouping (the query editor edits a whole query). */

@@ -3,7 +3,7 @@ import { itemsInput, render } from "./components";
 import { parseLayout } from "./fieldLayout";
 import type { Collection, FieldDef, Item } from "./model";
 import { filterPreset, PAGE_ITEM, pageItemField, resolvePageValues, type FilterRule } from "./query";
-import { blockLimit, blockQuery, collapsedGroups, newBlock, NOTHING_COLLAPSED, pageFilterScope, pageFiltersFor, parseBlock, parseViewConfig, sameView, withBlockCollapsed, withGroupCollapsed, withQuery } from "./views";
+import { blockLimit, blockQuery, collapsedGroups, newBlock, NOTHING_COLLAPSED, pageFilterScope, pageFiltersFor, parseBlock, parseViewConfig, sameView, shownCount, withBlockCollapsed, withGroupCollapsed, withQuery } from "./views";
 
 const field = (id: string, name: string, kind: FieldDef["kind"], targetCollectionId: string | null = null): FieldDef => ({
   id, collectionId: "b", name, kind, targetCollectionId, componentId: null, code: null, output: null, frameRatio: null, choiceFilter: [], toggleIcon: null, strikeThrough: false, position: 0,
@@ -68,6 +68,26 @@ describe("blocks", () => {
     const layout = parseLayout(JSON.stringify({ fields: ["title", "x"], blocks: [newBlock("table", null, "x"), { nonsense: true }] }));
     expect(layout?.blocks.map((b) => b.id)).toEqual(["x"]);
     expect(parseLayout(JSON.stringify({ fields: null }))?.blocks).toEqual([]);
+  });
+});
+
+describe("shownCount", () => {
+  const items = [book("1", "Alpha", 50, null), book("2", "Beta", 150, null), book("3", "Gamma", 250, null)];
+  const ctx = { refLabel: () => "" };
+  const table = (id: string, filters: FilterRule[] | null) => ({ ...newBlock("table", null, id), filters });
+  const count = (filters: FilterRule[], blocks: ReturnType<typeof table>[], search = "") => shownCount(books, items, filters, blocks, ctx, search);
+
+  it("counts what a block's own filter keeps, on top of the view's and the search", () => {
+    expect(count([], [table("a", null)])).toBe(3);
+    expect(count([], [table("a", [rule("pages", "gt", "100")])])).toBe(2);
+    expect(count([rule("pages", "lt", "200")], [table("a", [rule("pages", "gt", "100")])])).toBe(1);
+    expect(count([], [table("a", [rule("pages", "gt", "100")])], "gam")).toBe(1);
+  });
+
+  it("counts an item several blocks list once; without such blocks, what the view's filter keeps", () => {
+    expect(count([], [table("a", [rule("pages", "gt", "100")]), table("b", [rule("pages", "lt", "200")])])).toBe(3);
+    expect(count([], [table("a", [rule("pages", "gt", "100")]), table("b", [rule("pages", "gt", "200")])])).toBe(2);
+    expect(count([rule("pages", "gt", "100")], [])).toBe(2);
   });
 });
 
