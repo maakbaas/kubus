@@ -285,8 +285,10 @@ function FormatButtons({ view, keyboard, hooks }: { view: EditorView; keyboard: 
   );
 }
 
-/** How long the caret is kept in the free part of the screen after it moved, the text changed or the bar did. */
+/** How long the caret is kept in the free part of the screen after it moved, the text changed or the keyboard did. */
 const KEEP_CARET_MS = 1000;
+/** How long the keyboard's height must be the same before the pane is scrolled for it: once, not at every step it comes up in. */
+const KEYBOARD_STILL_MS = 80;
 
 /**
  * On a touch screen, while the editor has focus: the bar on top of the on-screen keyboard (at the bottom of what can
@@ -318,23 +320,38 @@ export function KeyboardBar({ view, hooks }: { view: EditorView; hooks: BarHooks
       // The bottom of what can be seen: the visual viewport ends where whatever iOS lays over the page begins, its
       // keyboard and (iOS 26) the floating ↑ ↓ ✓ bar above it, so the bar sits right on top of them as it is.
       const top = vv ? vv.offsetTop + vv.height : window.innerHeight;
-      const key = `${up}|${Math.round(top)}|${vv ? Math.round(vv.offsetLeft) : 0}|${vv ? Math.round(vv.width) : window.innerWidth}`;
+      const key = `${up}|${Math.round(seen)}|${Math.round(top)}|${vv ? Math.round(vv.offsetLeft) : 0}|${vv ? Math.round(vv.width) : window.innerWidth}`;
       if (key !== last) {
         last = key;
         moved(up, top);
       }
-      // The caret kept in the free part of the screen, when it moved, the text changed or the bar did, and for a moment
-      // after: iOS may scroll the pane itself once its keyboard is up, and what is above the caret may still grow. Not
-      // when the person scrolls (`touched`).
+      // The caret kept in the free part of the screen when it moved, the text changed or the keyboard came up or changed its
+      // height, and for a moment after: iOS may scroll the pane itself once its keyboard is up, and what is above the caret
+      // may still grow. Never because iOS panned (`offsetTop`): it does so while a finger scrolls and while the page glides on
+      // after it, and a scroll written then pulls the page back and stops the glide. And once the person scrolls the page is
+      // theirs until they move the caret or type, whatever the keyboard does.
       const v = latestView.current;
-      const caretKey = up ? `${v.state.selection.head}|${v.state.doc.content.size}|${key}` : "";
-      if (caretKey !== lastCaret) keepUntil = performance.now() + KEEP_CARET_MS;
-      lastCaret = caretKey;
-      if (caretKey && performance.now() < keepUntil) keepCaretInView(v, el);
+      const now = performance.now();
+      const caret = `${v.state.selection.head}|${v.state.doc.content.size}`;
+      const keyboard = `${up}|${Math.round(seen)}|${window.innerWidth}`;
+      if (caret !== lastCaret) {
+        lastCaret = caret;
+        scrolledAway = false;
+        keepUntil = now + KEEP_CARET_MS;
+      }
+      if (keyboard !== lastKeyboard) {
+        lastKeyboard = keyboard;
+        keyboardAt = now;
+        keepUntil = now + KEEP_CARET_MS;
+      }
+      if (up && !scrolledAway && now < keepUntil && now - keyboardAt >= KEYBOARD_STILL_MS) keepCaretInView(v, el);
     };
     let lastCaret = "";
+    let lastKeyboard = "";
+    let keyboardAt = 0;
     let keepUntil = 0;
-    const touched = () => (keepUntil = 0);
+    let scrolledAway = false;
+    const touched = () => (scrolledAway = true);
     const moved = (up: boolean, top: number) => {
       const vv = window.visualViewport;
       el.style.display = up ? "" : "none";
@@ -405,7 +422,9 @@ function keepCaretInView(view: EditorView, bar: HTMLElement) {
   if (bottom - top < 48) return;
   const margin = 8;
   if (caret.top >= top + margin && caret.bottom <= bottom - margin) return;
-  scroller.scrollTop += (caret.top + caret.bottom) / 2 - (top + bottom) / 2;
+  const to = Math.max(0, Math.min(scroller.scrollHeight - scroller.clientHeight, scroller.scrollTop + (caret.top + caret.bottom) / 2 - (top + bottom) / 2));
+  // At the page's end already: nothing written (on iOS even the same value stops a scroll under way).
+  if (Math.abs(to - scroller.scrollTop) >= 1) scroller.scrollTop = to;
 }
 
 /** With a mouse: the bar floating above the selection (or the caret at a style's edge), in the editor's coordinates. */

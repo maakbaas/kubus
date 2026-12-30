@@ -173,6 +173,8 @@ stale peer range.
 - `npm run test:gui`: the GUI suite (`gui-tests/README.md`): every page, size and content shape through `playwright-cli`
   against a development-mode build it makes and serves itself (`--dev`: the dev server), layout rules as pass/fail
   criteria, HTML report with screenshots in `gui-tests/report/`. `npm run test:gui:smoke`: its ~36 smoke tests (CI's).
+- `npm run test:ios`: Markdown editing on iOS (tap, focus, keyboard, caret, scroll) against a model of iOS's rules, local only
+  (`gui-tests/ios/README.md`). Run it after touching any of that; a bug seen on a phone goes into the model first.
 - Server: `docker compose up -d` (change the passwords in `docker-compose.yml` first; it starts its own Postgres and pulls the image that `.github/workflows/image.yml` publishes to ghcr.io); or `cd server && npm install && npm run dev` with `DATABASE_URL` and `KUBUS_TOKEN` set.
 - Browser automation (playwright-cli) runs in a subagent on the cheapest model (`model: "haiku"`).
 
@@ -225,6 +227,9 @@ stale peer range.
     looks like a link; its text is selected and opened from iOS's menu, in the browser): `openExternal` skips them there and
     `keepWebLinksInHomeScreenApp` stops plain ones. Open every outside link through `openExternal`, never `window.open` or a bare `target="_blank"`.
   - No `-webkit-overflow-scrolling: touch` (a stacking context on iOS: dialogs fell under the strip).
+  - A tap is lost (iOS makes it a hover) when something clickable appears between the touch and its click: what a press
+    outside saves or closes on goes through `onPress` (`platform/pressOutside.ts`), never a bare `pointerdown` that changes the page.
+  - `scrollTop` is written only for the caret or the keyboard's height, never for a pan or while the person scrolls (it stops the glide).
   - While a field has focus nothing scrolls the window, hides, blurs or re-creates it: iOS shows a field
     near the bottom by panning the visual viewport (by up to the keyboard's height, the pan reported
     before the smaller height) and closes the keyboard at once if that is undone or the field hidden.

@@ -5,6 +5,7 @@ import { collectionDraft, now, type Collection, type FieldDef } from "../domain/
 import { placeProblem, type Component, type ComponentCode } from "../domain/components";
 import { FieldLabel } from "./fieldKindIcons";
 import { ComponentCodeEditor } from "./ComponentCodeEditor";
+import { onPress } from "../platform/pressOutside";
 import { errorMessage } from "./useConfirm";
 import { ShownDialog } from "./ShownDialog";
 
@@ -81,11 +82,10 @@ export function ComponentFieldEditor({
 
   // A click outside saves (not in the confirmation dialog); keys as in FieldEditor.
   useEffect(() => {
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement;
+    const stop = onPress((target) => {
       if (box.current?.contains(target) || target.closest(".cds--modal, .cds--popover")) return;
       saveRef.current();
-    };
+    });
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.closest(".cds--modal") || busy.current) return;
@@ -98,10 +98,9 @@ export function ComponentFieldEditor({
         saveRef.current();
       }
     };
-    document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
+      stop();
       document.removeEventListener("keydown", onKeyDown, true);
     };
   }, []);

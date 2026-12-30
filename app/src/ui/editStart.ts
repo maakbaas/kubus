@@ -15,6 +15,8 @@ export interface EditStart {
   range?: { start: number; end: number };
   /** Height of the whole read-only field, so the editor can hold it while it renders. */
   fieldHeight?: number;
+  /** The box the page scrolls in and how far it was scrolled, for the editor to put back if taking the value's place loses it. */
+  scrolled?: { box: HTMLElement; top: number };
   /** The clicked text wrapped onto several lines: a one-line text value then edits in a box that
    *  wraps the same way, in place of the text (table cells, item pages), so nothing moves. */
   wrapped?: boolean;
@@ -51,12 +53,19 @@ function isWrapped(el: HTMLElement): boolean {
   return lines.size > 1;
 }
 
+/** The nearest box around `el` that is scrolled down, and by how much. */
+function scrolledBox(el: HTMLElement): EditStart["scrolled"] {
+  for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop > 0) return { box: p, top: p.scrollTop };
+  return undefined;
+}
+
 /** Reads the click and the current text selection inside `container`. */
 export function captureEditStart(container: HTMLElement, e: { clientX: number; clientY: number }): EditStart {
   const start: EditStart = {
     point: { x: e.clientX, y: e.clientY },
     fieldHeight: (container.closest(".view-field") ?? container).getBoundingClientRect().height,
     wrapped: isWrapped(container),
+    scrolled: scrolledBox(container),
   };
   const sel = window.getSelection();
   if (sel && !sel.isCollapsed && sel.rangeCount > 0) {

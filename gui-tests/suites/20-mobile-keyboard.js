@@ -153,8 +153,8 @@ async function hitReport(t) {
       // A phone's bottom bar (App.tsx) takes the window's foot: the workspace ends on its top edge.
       bar: Math.round(document.querySelector(".bottom-bar")?.getBoundingClientRect().height ?? 0),
       inset: document.documentElement.style.getPropertyValue("--keyboard-inset"),
-      // What the inset must be right now: the part of the window the visual viewport leaves uncovered.
-      expectedInset: vv ? Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + "px" : "0px",
+      // What the inset must be right now: the keyboard's height, however far iOS panned (keyboardInset.ts).
+      expectedInset: vv ? Math.max(0, Math.round(innerHeight - vv.height)) + "px" : "0px",
       vvTop: vv ? vv.offsetTop : 0, vvPageTop: vv ? vv.pageTop : 0,
     };
     return out;

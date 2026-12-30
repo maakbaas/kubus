@@ -103,6 +103,11 @@ Notes:
 - Pure logic of a hook is better extracted and tested on its own (`views/itemActions.ts`, `views/remotePages.ts`).
 - `npm run test:coverage` writes a V8 coverage report of the vitest projects to `coverage/` (git-ignored).
 
+## Markdown editing on iOS (local only)
+
+`npm run test:ios` (`gui-tests/ios/README.md`): taps, focus, keyboard, caret and scrolling of the Markdown editor against a
+model of iOS's own rules, in Chromium and WebKit. In no CI job and no `npm run suite` total; run it after changing any of that.
+
 ## GUI suites
 
 `gui-tests/README.md` covers the runner, the harness and the layout rules. There are two kinds of suite:

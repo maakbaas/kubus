@@ -1,4 +1,4 @@
-import { letGoOfKeyboard } from "../platform/holdKeyboard";
+import { heldText, letGoOfKeyboard } from "../platform/holdKeyboard";
 import { useEffect, useId, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
 import { FormLabel, IconButton, InlineNotification, Modal, Popover, PopoverContent } from "@carbon/react";
 import { Edit, Launch, OverflowMenuHorizontal, OverflowMenuVertical, Unlink } from "@carbon/icons-react";
@@ -798,7 +798,12 @@ function EditorChrome(props: Props) {
     startApplied.current = true;
     // The keyboard held since the tap (platform/holdKeyboard.ts) moves to the editor with its focus.
     window.setTimeout(letGoOfKeyboard, 0);
+    const typed = heldText();
     withView((view) => {
+      placeAtStart(view, start);
+      if (typed) view.dispatch(view.state.tr.insertText(typed));
+    });
+    function placeAtStart(view: EditorView, start: EditStart) {
       const posAt = (p: { x: number; y: number }) => view.posAtCoords({ left: p.x, top: p.y })?.pos;
       const { doc } = view.state;
       if (start.selection) {
@@ -811,7 +816,7 @@ function EditorChrome(props: Props) {
       }
       const pos = posAt(start.point) ?? doc.content.size;
       view.dispatch(view.state.tr.setSelection(TextSelection.near(doc.resolve(pos))));
-    });
+    }
   });
 
   // Link hover popover: stays open while the pointer is on the link or the popover.

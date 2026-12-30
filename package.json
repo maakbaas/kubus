@@ -15,6 +15,7 @@
     "test:coverage": "vitest run --coverage",
     "test:gui": "node gui-tests/run.mjs",
     "test:gui:smoke": "node gui-tests/run.mjs --smoke",
+    "test:ios": "node gui-tests/ios/run.mjs",
     "suite": "node tests/run.mjs",
     "tauri": "tauri"
   },

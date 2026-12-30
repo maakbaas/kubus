@@ -3,6 +3,7 @@ import { useStore } from "../app/store";
 import { editableField, type FieldDef, type FieldValue } from "../domain/model";
 import type { EditStart } from "./editStart";
 import { FieldInput, parseInputValue, toInputValue, type InputValue } from "./FieldInput";
+import { onPress } from "../platform/pressOutside";
 import { errorMessage } from "./useConfirm";
 import type { RefOptions } from "./useReferenceOptions";
 
@@ -36,6 +37,14 @@ export function FieldEditor({ field: fieldDef, value, refs, start, compact, idPr
   // Hold the read-only field's height until the editor has rendered its content: otherwise
   // the page briefly gets shorter and the browser scrolls up (long markdown fields).
   const [holdHeight, setHoldHeight] = useState(start?.fieldHeight);
+  // WebKit may lay the page out between the value's removal and this editor's insertion: a long field gone, the page was too
+  // short for its scroll and jumped to the top, and the caret went into other text than was tapped. Put back before it shows.
+  useLayoutEffect(() => {
+    const at = start?.scrolled;
+    if (at && at.box.scrollTop < at.top - 1) at.box.scrollTop = at.top;
+    // Only once, as it takes the value's place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (!holdHeight) return;
     // Release once the input itself is as tall as the field was (its content has rendered);
@@ -125,18 +134,17 @@ export function FieldEditor({ field: fieldDef, value, refs, start, compact, idPr
   const saveRef = useRef(save);
   saveRef.current = save;
 
-  // No buttons (they would push the content below down): clicking outside the field saves.
+  // No buttons (they would push the content below down): clicking outside the field saves (a touch: once it is a tap, onPress).
   // Clicks in its floating parts (date calendar, dropdown menus, link dialog, the Markdown editor's keyboard bar) don't count.
-  useEffect(() => {
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement;
-      if (box.current?.contains(target)) return;
-      if (target.closest(".flatpickr-calendar, .cds--popover, .cds--modal, [role=listbox], .md-bar")) return;
-      saveRef.current();
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, []);
+  useEffect(
+    () =>
+      onPress((target) => {
+        if (box.current?.contains(target)) return;
+        if (target.closest(".flatpickr-calendar, .cds--popover, .cds--modal, [role=listbox], .md-bar")) return;
+        saveRef.current();
+      }),
+    [],
+  );
 
   // Keys are caught on the document in the capture phase: some inputs (e.g. Carbon's date
   // picker) stop Enter from bubbling. Enter saves (Ctrl/Cmd+Enter in markdown, where Enter

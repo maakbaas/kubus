@@ -173,9 +173,9 @@ describe("the keyboard inset", () => {
     t.viewport!.height = 500;
     t.handlers.get("resize")!();
     expect(t.style.setProperty).toHaveBeenLastCalledWith("--keyboard-inset", "300px");
-    t.viewport!.offsetTop = 50; // panned down by iOS: that part is not covered
+    t.viewport!.offsetTop = 50; // panned by iOS, also under a scrolling finger: the page's length must not change with it
     t.handlers.get("scroll")!();
-    expect(t.style.setProperty).toHaveBeenLastCalledWith("--keyboard-inset", "250px");
+    expect(t.style.setProperty).toHaveBeenLastCalledWith("--keyboard-inset", "300px");
   });
 
   it("is measured again when the window turns, and once more after iOS reports the new height", () => {
@@ -226,7 +226,7 @@ describe("the keyboard inset", () => {
 
   // iOS, a field near the bottom tapped: focus, then the pan (reported before the smaller height,
   // so for a moment nothing seems covered), then the keyboard's height (panned by all of it:
-  // again nothing of the window covered). A scroll then undid the pan and iOS closed the keyboard.
+  // again its end in sight). A scroll then undid the pan and iOS closed the keyboard.
   it("never scrolls the window while a field has focus, however the pan and the height arrive", () => {
     vi.useFakeTimers();
     try {
@@ -240,7 +240,7 @@ describe("the keyboard inset", () => {
       t.windowHandlers.get("resize")!();
       t.viewport!.height = 460;
       t.handlers.get("resize")!();
-      expect(t.style.setProperty).toHaveBeenLastCalledWith("--keyboard-inset", "0px");
+      expect(t.style.setProperty).toHaveBeenLastCalledWith("--keyboard-inset", "340px");
       t.handlers.get("scroll")!();
       vi.advanceTimersByTime(2000);
       expect(t.win.scrollTo).not.toHaveBeenCalled();

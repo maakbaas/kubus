@@ -9,11 +9,15 @@ export function isTextField(el: Element | null | undefined): boolean {
   return !!el && typeof el.matches === "function" && el.matches(TEXT_FIELD);
 }
 
-/** Sets `--keyboard-inset` from the visual viewport as it is now (also for who sees it change before iOS's event for it). */
+/**
+ * Sets `--keyboard-inset` from the visual viewport as it is now (also for who sees it change before iOS's event for it).
+ * Its height only, not how far iOS panned it: the page's length would change with every step of a pan, and iOS pans while
+ * a finger scrolls, so a page near its end moved against the finger.
+ */
 export function measureKeyboardInset() {
   const viewport = window.visualViewport;
   if (!viewport) return;
-  const covered = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
+  const covered = Math.max(0, Math.round(window.innerHeight - viewport.height));
   document.documentElement.style.setProperty("--keyboard-inset", `${covered}px`);
 }
 

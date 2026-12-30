@@ -1,4 +1,5 @@
 import { holdKeyboard } from "../platform/holdKeyboard";
+import { onPress } from "../platform/pressOutside";
 import {
   memo,
   useEffect,
@@ -32,7 +33,7 @@ import { useStore } from "../app/store";
 import { outputOf, type Component } from "../domain/components";
 import { SettledSlider } from "./SettledSlider";
 import { itemPath } from "../domain/backlinks";
-import { isStruckThrough, itemLabel, labelField, titleFields, type FieldDef, type FieldValue, type Item, type Collection } from "../domain/model";
+import { editableField, isStruckThrough, itemLabel, labelField, titleFields, type FieldDef, type FieldValue, type Item, type Collection } from "../domain/model";
 import { cellEditStart, type EditStart } from "../ui/editStart";
 import { itemViewOf, FULL_LAYOUT, isRestricted } from "../domain/fieldLayout";
 import { isReadOnly } from "../domain/sources";
@@ -150,18 +151,17 @@ function AddRow({ collection, columns, refs, preset, groupBy, bare, create, onCl
   touchedRef.current = touched;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
-  useEffect(() => {
-    const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement;
-      if (row.current?.contains(target)) return;
-      if (target.closest(".flatpickr-calendar, .cds--popover, .cds--modal, [role=listbox]")) return;
-      // An invalid item stays open, showing its error.
-      if (touchedRef.current) submitRef.current().then((added) => added && closeRef.current());
-      else closeRef.current();
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, []);
+  useEffect(
+    () =>
+      onPress((target) => {
+        if (row.current?.contains(target)) return;
+        if (target.closest(".flatpickr-calendar, .cds--popover, .cds--modal, [role=listbox]")) return;
+        // An invalid item stays open, showing its error.
+        if (touchedRef.current) submitRef.current().then((added) => added && closeRef.current());
+        else closeRef.current();
+      }),
+    [],
+  );
 
   const onKeyDown = (e: KeyboardEvent) => {
     const inDropdown = (e.target as HTMLElement).getAttribute("role") === "combobox";
@@ -298,7 +298,7 @@ const Cell = memo(function Cell({ collection, isTitle, field, item, refs, search
       aria-label={`Edit ${field.name}`}
       onClick={(e) => {
         // The Markdown editor takes focus only once it has loaded: its keyboard is brought up in this tap (iOS).
-        if (field.kind === "markdown") holdKeyboard(e);
+        if (editableField(field).kind === "markdown") holdKeyboard(e);
         onEdit(cellEditStart(e.currentTarget, e));
       }}
       onKeyDown={(e) => {

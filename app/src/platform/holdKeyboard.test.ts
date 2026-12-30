@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { holdKeyboard, letGoOfKeyboard } from "./holdKeyboard";
+import { heldText, holdKeyboard, letGoOfKeyboard } from "./holdKeyboard";
 
 const held = () => document.querySelectorAll('body > input[aria-hidden="true"]');
 
@@ -32,6 +32,21 @@ describe("the keyboard held for a Markdown editor that is still loading", () => 
     expect(held()).toHaveLength(1);
     vi.advanceTimersByTime(6_000);
     expect(held()).toHaveLength(0);
+  });
+
+  it("keeps it at a second tap on the field itself, and what is typed meanwhile", () => {
+    touch(true);
+    document.body.innerHTML = '<div class="md-field"><p>text</p></div>';
+    const text = document.querySelector("p")!;
+    holdKeyboard();
+    text.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    const press = new Event("mousedown", { bubbles: true, cancelable: true });
+    text.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true); // the input keeps its focus
+    (held()[0] as HTMLInputElement).value = "typed";
+    expect(heldText()).toBe("typed");
+    letGoOfKeyboard();
+    expect(heldText()).toBe("");
   });
 
   it("with a mouse nothing is held", () => {

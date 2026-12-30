@@ -35,6 +35,7 @@ import {
   type FieldValue,
   type Item,
   type Collection,
+  editableField,
 } from "../domain/model";
 import { captureEditStart, type EditStart } from "../ui/editStart";
 import { FieldEditor } from "../ui/FieldEditor";
@@ -1193,7 +1194,7 @@ export function ViewField({ field, value, refs, onEdit, onSave, readOnly, fixed,
     // Links inside the value (item references, markdown links) and task checkboxes keep working.
     if ((e.target as HTMLElement).closest("a, .md-view__task--toggle")) return;
     // The Markdown editor takes focus only once it has loaded: its keyboard is brought up in this tap (iOS).
-    if (field.kind === "markdown" && "clientX" in e) holdKeyboard(e);
+    if (editableField(field).kind === "markdown" && "clientX" in e) holdKeyboard(e);
     // Keep a click position or a drag-selection, so editing starts right there.
     onEdit("clientX" in e ? captureEditStart(e.currentTarget as HTMLElement, e) : undefined);
   };
