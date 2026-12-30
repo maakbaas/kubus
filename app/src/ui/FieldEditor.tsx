@@ -39,17 +39,32 @@ export function FieldEditor({ field: fieldDef, value, refs, start, compact, idPr
   useEffect(() => {
     if (!holdHeight) return;
     // Release once the input itself is as tall as the field was (its content has rendered);
-    // fall back after a moment in case the edited content is shorter.
+    // fall back after a moment in case the edited content is shorter. Not for what stands in for an input still
+    // loading (`data-loading`, the Markdown editor's first time): it is as tall, and the editor after it starts empty.
     const release = () => setHoldHeight(undefined);
-    const timer = window.setTimeout(release, 1500);
-    const inner = box.current?.firstElementChild;
-    const observer = new ResizeObserver(() => {
+    const el = box.current;
+    let timer: number | undefined;
+    let inner: Element | null = null;
+    const sizes = new ResizeObserver(() => {
       if (inner && inner.getBoundingClientRect().height >= holdHeight - 2) release();
     });
-    if (inner) observer.observe(inner);
+    const watch = () => {
+      const now = el?.firstElementChild ?? null;
+      if (now === inner || now?.hasAttribute("data-loading")) return;
+      sizes.disconnect();
+      inner = now;
+      if (!inner) return;
+      sizes.observe(inner);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(release, 1500);
+    };
+    const swaps = new MutationObserver(watch);
+    if (el) swaps.observe(el, { childList: true });
+    watch();
     return () => {
       window.clearTimeout(timer);
-      observer.disconnect();
+      sizes.disconnect();
+      swaps.disconnect();
     };
   }, [holdHeight]);
   // Latest raw value for key/click handlers that run in the same event as an input's onChange.

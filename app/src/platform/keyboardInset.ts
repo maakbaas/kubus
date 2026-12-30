@@ -9,6 +9,14 @@ export function isTextField(el: Element | null | undefined): boolean {
   return !!el && typeof el.matches === "function" && el.matches(TEXT_FIELD);
 }
 
+/** Sets `--keyboard-inset` from the visual viewport as it is now (also for who sees it change before iOS's event for it). */
+export function measureKeyboardInset() {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  const covered = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
+  document.documentElement.style.setProperty("--keyboard-inset", `${covered}px`);
+}
+
 /**
  * Keeps `--keyboard-inset` on <html> at the height an on-screen keyboard covers. iOS doesn't
  * shrink the layout for its keyboard: the fixed workspace stays full height, so the end of a
@@ -37,8 +45,7 @@ export function trackKeyboardInset() {
   const strayPan = () => panned() && !isTextField(document.activeElement) && viewport.height >= window.innerHeight - 1;
   let reset: ReturnType<typeof setTimeout> | undefined;
   const update = () => {
-    const covered = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
-    document.documentElement.style.setProperty("--keyboard-inset", `${covered}px`);
+    measureKeyboardInset();
     clearTimeout(reset);
     reset = undefined;
     if (strayPan())

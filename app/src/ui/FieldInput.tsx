@@ -340,7 +340,7 @@ export function FieldInput({
         // in the editor's box, as tall as the editor will be (an empty one holds one empty line), so nothing moves.
         <Suspense
           fallback={
-            <div className="cds--form-item md-field">
+            <div className="cds--form-item md-field" data-loading>
               <FormLabel>
                 <FieldLabel field={field} />
               </FormLabel>

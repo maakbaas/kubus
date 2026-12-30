@@ -5,6 +5,7 @@
 // from the editor (the keyboard stays up).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { measureKeyboardInset } from "../platform/keyboardInset";
 import { ContainedList, ContainedListItem, IconButton, Popover, PopoverContent } from "@carbon/react";
 import {
   Add,
@@ -284,6 +285,9 @@ function FormatButtons({ view, keyboard, hooks }: { view: EditorView; keyboard: 
   );
 }
 
+/** How long the caret is kept in the free part of the screen after it moved, the text changed or the bar did. */
+const KEEP_CARET_MS = 1000;
+
 /**
  * On a touch screen, while the editor has focus: the bar on top of the on-screen keyboard (at the bottom of what can
  * be seen: `--keyboard-inset`), one row that scrolls sideways. The pane makes room for it after its content
@@ -319,20 +323,27 @@ export function KeyboardBar({ view, hooks }: { view: EditorView; hooks: BarHooks
         last = key;
         moved(up, top);
       }
-      // The caret kept in the free part of the screen, when it moved, the text changed or the bar did (not when the page
-      // is scrolled: that is the person's).
+      // The caret kept in the free part of the screen, when it moved, the text changed or the bar did, and for a moment
+      // after: iOS may scroll the pane itself once its keyboard is up, and what is above the caret may still grow. Not
+      // when the person scrolls (`touched`).
       const v = latestView.current;
       const caretKey = up ? `${v.state.selection.head}|${v.state.doc.content.size}|${key}` : "";
-      if (caretKey && caretKey !== lastCaret) keepCaretInView(v, el);
+      if (caretKey !== lastCaret) keepUntil = performance.now() + KEEP_CARET_MS;
       lastCaret = caretKey;
+      if (caretKey && performance.now() < keepUntil) keepCaretInView(v, el);
     };
     let lastCaret = "";
+    let keepUntil = 0;
+    const touched = () => (keepUntil = 0);
     const moved = (up: boolean, top: number) => {
       const vv = window.visualViewport;
       el.style.display = up ? "" : "none";
       el.style.left = `${vv ? vv.offsetLeft : 0}px`;
       el.style.width = `${vv ? vv.width : window.innerWidth}px`;
       el.style.top = `${top - el.offsetHeight}px`;
+      // The pane's room for the keyboard, now: iOS's event for it may come later, and until then a caret near the end of
+      // the page couldn't be scrolled clear of the keyboard.
+      measureKeyboardInset();
       if (up) {
         root.dataset.keyboardBar = "";
         root.style.setProperty("--keyboard-bar", `${el.offsetHeight}px`);
@@ -342,8 +353,12 @@ export function KeyboardBar({ view, hooks }: { view: EditorView; hooks: BarHooks
       }
     };
     place();
+    document.addEventListener("touchmove", touched, { capture: true, passive: true });
+    document.addEventListener("wheel", touched, { capture: true, passive: true });
     return () => {
       cancelAnimationFrame(frame);
+      document.removeEventListener("touchmove", touched, { capture: true });
+      document.removeEventListener("wheel", touched, { capture: true });
       delete root.dataset.keyboardBar;
       root.style.removeProperty("--keyboard-bar");
     };
